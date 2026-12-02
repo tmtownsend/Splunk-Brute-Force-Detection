@@ -1,0 +1,34 @@
+
+# Query 1 - Failed Login Detection
+
+index=main sourcetype="WinEventLog:Security" EventCode=4625
+| dedup host RecordNumber
+
+# Query 2 - Duplicate Event Investigation
+
+index=main sourcetype="WinEventLog:Security" EventCode=4625
+| stats count AS IndexedCopies by host RecordNumber
+| sort -IndexedCopies
+
+# Query 3 - Failed Login Source Analysis
+
+index=main sourcetype="WinEventLog:Security" EventCode=4625
+| dedup host RecordNumber
+| eval TargetAccount=mvfilter(Account_Name!="-")
+| stats count AS FailedAttempts values(TargetAccount) AS TargetAccounts values(Failure_Reason) AS FailureReason by Source_Network_Address
+| sort -FailedAttempts
+
+# Query 4 - Brute-Force Detection
+
+index=main sourcetype="WinEventLog:Security" EventCode=4625 earliest=-10m latest=now
+| dedup host RecordNumber
+| eval TargetAccount=mvfilter(Account_Name!="-")
+| stats count AS FailedAttempts by host TargetAccount Source_Network_Address
+| where FailedAttempts >= 5
+| sort -FailedAttempts
+
+# Query 5 - Failed Login Dashboard
+
+index=main sourcetype="WinEventLog:Security" EventCode=4625
+| dedup host RecordNumber
+| stats count AS FailedLogins
